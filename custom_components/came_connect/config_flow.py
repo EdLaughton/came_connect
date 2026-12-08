@@ -8,7 +8,8 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
-from .api import BptSetupPreview, CameApiError, CameAuthError, CameConnectClient
+from .bpt_panels import CONF_BPT_PANELS, parse_panels
+from .api import BptDoorConfig, BptSetupPreview, CameApiError, CameAuthError, CameConnectClient
 from .const import (
     CONF_BPT_DEVICE_TOKEN,
     CONF_BPT_KEYCODE,
@@ -32,6 +33,7 @@ from .const import (
 )
 
 BPT_OPTION_KEYS = (
+    CONF_BPT_PANELS,
     CONF_BPT_KEYCODE,
     CONF_BPT_SIP_USER,
     CONF_BPT_SIP_PASSWORD,
@@ -264,7 +266,7 @@ class CameConnectOptionsFlow(config_entries.OptionsFlow):
         return vol.Schema(schema)
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
-        menu_options = ["cloud", "bpt", "bpt_advanced"]
+        menu_options = ["cloud", "bpt", "bpt_advanced", "bpt_panels"]
         if self._has_bpt_options():
             menu_options.append("disable_bpt")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
@@ -355,6 +357,34 @@ class CameConnectOptionsFlow(config_entries.OptionsFlow):
                         self._text_selector(),
                 }
             ),
+        )
+
+    async def async_step_bpt_panels(self, user_input: dict | None = None) -> FlowResult:
+        current = self._current_options()
+        errors = {}
+        value = current[CONF_BPT_PANELS]
+        if user_input is not None:
+            value = self._clean(user_input, CONF_BPT_PANELS)
+            try:
+                panels = parse_panels(value)
+            except ValueError:
+                errors["base"] = "invalid_panels"
+            else:
+                config = BptDoorConfig.from_mapping(current)
+                if panels and (config is None or config.device_token):
+                    errors["base"] = "direct_sip_required"
+                else:
+                    return self.async_create_entry(
+                        data=self._build_options(updates={CONF_BPT_PANELS: value})
+                    )
+        return self.async_show_form(
+            step_id="bpt_panels",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_BPT_PANELS, default=value): selector.TextSelector(
+                    selector.TextSelectorConfig(multiline=True)
+                ),
+            }),
+            errors=errors,
         )
 
     async def async_step_disable_bpt(self, user_input: dict | None = None) -> FlowResult:
