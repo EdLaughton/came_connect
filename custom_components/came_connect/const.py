@@ -1,5 +1,5 @@
 DOMAIN = "came_connect"
-PLATFORMS = ["cover", "sensor", "binary_sensor", "button"]
+PLATFORMS = ["cover", "sensor", "binary_sensor", "button", "event"]
 
 # REST base
 API_BASE = "https://app.cameconnect.net/api"
