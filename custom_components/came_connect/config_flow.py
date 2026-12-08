@@ -8,6 +8,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
+from .bpt_listener import LISTENER_KEYS, CONF_LISTENER_PASSWORD, CONF_LISTENER_PIN, CONF_LISTENER_USER, listener_config
 from .bpt_panels import CONF_BPT_PANELS, parse_panels
 from .api import BptDoorConfig, BptSetupPreview, CameApiError, CameAuthError, CameConnectClient
 from .const import (
@@ -33,6 +34,7 @@ from .const import (
 )
 
 BPT_OPTION_KEYS = (
+    *LISTENER_KEYS,
     CONF_BPT_PANELS,
     CONF_BPT_KEYCODE,
     CONF_BPT_SIP_USER,
@@ -266,7 +268,7 @@ class CameConnectOptionsFlow(config_entries.OptionsFlow):
         return vol.Schema(schema)
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
-        menu_options = ["cloud", "bpt", "bpt_advanced", "bpt_panels"]
+        menu_options = ["cloud", "bpt", "bpt_advanced", "bpt_panels", "bpt_listener"]
         if self._has_bpt_options():
             menu_options.append("disable_bpt")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
@@ -383,6 +385,28 @@ class CameConnectOptionsFlow(config_entries.OptionsFlow):
                 vol.Optional(CONF_BPT_PANELS, default=value): selector.TextSelector(
                     selector.TextSelectorConfig(multiline=True)
                 ),
+            }),
+            errors=errors,
+        )
+
+    async def async_step_bpt_listener(self, user_input: dict | None = None) -> FlowResult:
+        current = self._current_options()
+        errors = {}
+        if user_input is not None:
+            updates = {key: self._clean(user_input, key) for key in LISTENER_KEYS}
+            current.update(updates)
+            try:
+                listener_config(current)
+            except ValueError:
+                errors["base"] = "invalid_listener"
+            else:
+                return self.async_create_entry(data=self._build_options(updates=updates))
+        return self.async_show_form(
+            step_id="bpt_listener",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_LISTENER_USER, default=current[CONF_LISTENER_USER]): self._text_selector(),
+                vol.Optional(CONF_LISTENER_PASSWORD, default=current[CONF_LISTENER_PASSWORD]): self._password_selector(),
+                vol.Optional(CONF_LISTENER_PIN, default=current[CONF_LISTENER_PIN]): self._text_selector(),
             }),
             errors=errors,
         )
