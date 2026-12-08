@@ -544,3 +544,7 @@ Avoid breaking changes; if necessary, bump version and document in Changelog.
 
 Thanks to the HA community and everyone testing against different CAME setups.
 This project is not affiliated with or endorsed by CAME.
+
+## Experimental multi-panel and doorbell development
+
+See [multiple panels and doorbell setup](docs/user/multiple-panels-and-doorbell.md) for the opt-in development features and limitations. Based on the direct-SIP compatibility work by samothb74 and the earlier work of sdeagh and gtapps.
