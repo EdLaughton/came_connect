@@ -86,7 +86,7 @@ class BptStatusBinarySensor(BinarySensorEntity):
 
     def __init__(self, entry_id, device_id, state, key):
         self.entry_id = entry_id
-        self.state = state
+        self._ring_state = state
         self.key = key
         self._attr_unique_id = f"came_{device_id}_bpt_{key}"
         self._attr_name = "SIP connected" if key == "connected" else "Ringing"
@@ -98,11 +98,11 @@ class BptStatusBinarySensor(BinarySensorEntity):
 
     @property
     def is_on(self):
-        return self.state[self.key]
+        return self._ring_state[self.key]
 
     @property
     def available(self):
-        return self.key == "connected" or self.state["connected"]
+        return self.key == "connected" or self._ring_state["connected"]
 
     async def async_added_to_hass(self):
         await super().async_added_to_hass()
