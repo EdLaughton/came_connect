@@ -7,7 +7,7 @@ import threading
 import time
 import uuid
 
-from .bpt_call import header, caller_details
+from .bpt_call import header, caller_details, sip_frames
 from .bpt_tls import pinned_connection
 from .api import BptDoorConfig, CameConnectClient, _parse_digest_challenge, _build_digest_auth_header
 
@@ -32,26 +32,6 @@ def listener_config(options):
                    device_token=""), pin.lower()
 
 
-def sip_frames(buffer):
-    """Return complete SIP frames and retain an incomplete TCP message."""
-    frames = []
-    while True:
-        buffer = buffer.lstrip(b"\r\n")
-        end = buffer.find(b"\r\n\r\n")
-        if end < 0:
-            break
-        headers = buffer[:end]
-        length = re.search(rb"(?im)^(?:Content-Length|l):[ \t]*(\d+)", headers)
-        size = end + 4 + (int(length.group(1)) if length else 0)
-        if size > 262144:
-            raise ValueError("Oversized SIP frame")
-        if len(buffer) < size:
-            break
-        frames.append(headers.decode("utf-8", errors="replace"))
-        buffer = buffer[size:]
-    if len(buffer) > 262144:
-        raise ValueError("Oversized SIP buffer")
-    return frames, buffer
 
 
 
