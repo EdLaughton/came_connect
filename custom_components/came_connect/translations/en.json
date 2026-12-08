@@ -24,14 +24,16 @@
           "bpt": "BPT/X1 door button",
           "bpt_advanced": "Advanced BPT overrides",
           "disable_bpt": "Disable BPT/X1 door button",
-          "bpt_panels": "Multiple BPT entrance panels"
+          "bpt_panels": "Multiple BPT entrance panels",
+          "bpt_listener": "Experimental BPT doorbell listener"
         },
         "menu_option_descriptions": {
           "cloud": "OAuth redirect and realtime connection settings. Most users never need to change these.",
           "bpt": "Set up the optional BPT/X1 intercom Open Door button.",
           "bpt_advanced": "Low-level overrides for troubleshooting or known-good protocol values.",
           "disable_bpt": "Remove the stored BPT/X1 credentials and override values from this integration.",
-          "bpt_panels": "Choose only entrances you are authorised to control."
+          "bpt_panels": "Choose only entrances you are authorised to control.",
+          "bpt_listener": "Receive ring events with a dedicated unused SIP slot."
         }
       },
       "cloud": {
@@ -90,12 +92,22 @@
         "data": {
           "bpt_panels": "Authorised entrance panels"
         }
+      },
+      "bpt_listener": {
+        "title": "Experimental BPT doorbell listener",
+        "description": "Complete manual direct SIP settings first. Use a separate unused mobile slot (not the phone or unlocking slot) and independently verify the server certificate SHA-256 fingerprint. Clear all fields to disable.",
+        "data": {
+          "bpt_listener_user": "Dedicated mobile SIP username",
+          "bpt_listener_password": "Dedicated mobile SIP password",
+          "bpt_listener_pin": "Server certificate SHA-256 fingerprint (64 hex characters)"
+        }
       }
     },
     "error": {
       "slot_required": "Choose a Mobile App slot before saving.",
       "invalid_panels": "Invalid or duplicate panel. Check the format.",
-      "direct_sip_required": "Complete manual direct SIP configuration first."
+      "direct_sip_required": "Complete manual direct SIP configuration first.",
+      "invalid_listener": "Separate SIP account, password, verified certificate fingerprint and complete direct SIP settings required."
     }
   }
 }
