@@ -40,11 +40,11 @@ def discover_panels(device):
     """Read candidates from authenticated plant metadata, not access permissions."""
     panels = []
     seen = set()
-    for module in device.get("Modules", []):
-        if module.get("ModuleId") != 1:
+    for module in device.get("Modules") or []:
+        if not isinstance(module, dict) or module.get("ModuleId") != 1:
             continue
         settings = {item.get("SettingId"): str(item.get("Value") or "")
-                    for item in module.get("Settings", [])}
+                    for item in (module.get("Settings") or []) if isinstance(item, dict)}
         target, address = settings.get(3, ""), settings.get(4, "").upper()
         if not re.fullmatch(r"[0-9]{1,32}", target) or not re.fullmatch(r"[0-9A-F]{8}", address):
             continue
