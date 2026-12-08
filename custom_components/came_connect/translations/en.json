@@ -25,7 +25,9 @@
           "bpt_advanced": "Advanced BPT overrides",
           "disable_bpt": "Disable BPT/X1 door button",
           "bpt_panels": "Multiple BPT entrance panels",
-          "bpt_listener": "Experimental BPT doorbell listener"
+          "bpt_listener": "Experimental BPT doorbell listener",
+          "bpt_discovery": "Discover BPT entrance panels",
+          "bpt_security": "BPT unlock TLS security"
         },
         "menu_option_descriptions": {
           "cloud": "OAuth redirect and realtime connection settings. Most users never need to change these.",
@@ -33,7 +35,9 @@
           "bpt_advanced": "Low-level overrides for troubleshooting or known-good protocol values.",
           "disable_bpt": "Remove the stored BPT/X1 credentials and override values from this integration.",
           "bpt_panels": "Choose only entrances you are authorised to control.",
-          "bpt_listener": "Receive ring events with a dedicated unused SIP slot."
+          "bpt_listener": "Receive ring events with a dedicated unused SIP slot.",
+          "bpt_discovery": "Read available candidates and explicitly select only authorised entrances.",
+          "bpt_security": "Pin the server certificate for SIP door and AUX commands."
         }
       },
       "cloud": {
@@ -101,13 +105,33 @@
           "bpt_listener_password": "Dedicated mobile SIP password",
           "bpt_listener_pin": "Server certificate SHA-256 fingerprint (64 hex characters)"
         }
+      },
+      "bpt_security": {
+        "title": "BPT unlock TLS security",
+        "description": "Verify the SHA-256 server fingerprint independently before entering it. If configured, a mismatch blocks commands. Leaving blank retains the legacy unverified connection.",
+        "data": {
+          "bpt_tls_pin": "Server certificate SHA-256 fingerprint"
+        }
+      },
+      "bpt_discovery": {
+        "title": "Select authorised entrances",
+        "description": "The cloud metadata may list entrances you are not authorised to use. Select only the entrances assigned to you in CAME Access. This replaces the current multiple-panel list.",
+        "data": {
+          "selected_panels": "Authorised entrances"
+        }
       }
     },
     "error": {
       "slot_required": "Choose a Mobile App slot before saving.",
       "invalid_panels": "Invalid or duplicate panel. Check the format.",
       "direct_sip_required": "Complete manual direct SIP configuration first.",
-      "invalid_listener": "Separate SIP account, password, verified certificate fingerprint and complete direct SIP settings required."
+      "invalid_listener": "Separate SIP account, password, verified certificate fingerprint and complete direct SIP settings required.",
+      "invalid_pin": "Enter exactly 64 hexadecimal characters.",
+      "select_authorised_panels": "Select at least one valid authorised entrance."
+    },
+    "abort": {
+      "direct_sip_required": "Complete manual direct SIP setup first.",
+      "panel_discovery_failed": "No panel candidates found in the web metadata."
     }
   }
 }
