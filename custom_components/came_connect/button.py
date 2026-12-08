@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+from dataclasses import replace
 
 from homeassistant.components.button import ButtonEntity
 from homeassistant.config_entries import ConfigEntry
@@ -10,7 +11,8 @@ from homeassistant.helpers.entity import DeviceInfo
 from homeassistant.util import dt as dt_util
 
 from .api import BptAuxFeature, BptDeviceMetadata, BptDoorConfig, CameConnectClient
-from .const import DOMAIN
+from .const import DOMAIN, CONF_BPT_TARGET_USER, CONF_BPT_PANEL_ADDR
+from .bpt_panels import CONF_BPT_PANELS, parse_panels
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -192,6 +194,35 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         metadata = await client.async_get_bpt_device_metadata(device_id, dict(entry.options))
     except Exception:
         _LOGGER.debug("BPT metadata lookup failed during setup; using fallback device labels", exc_info=True)
+
+    # Explicitly selected panels only. Never expose all cloud metadata by default.
+    panel_text = entry.options.get(CONF_BPT_PANELS, "")
+    if panel_text.strip():
+        try:
+            panels = parse_panels(panel_text)
+        except ValueError:
+            _LOGGER.error("Invalid BPT panel configuration; no door buttons created")
+            return
+        base = BptDoorConfig.from_mapping(entry.options)
+        if base is None or base.device_token:
+            _LOGGER.error("Multiple BPT panels require complete manual direct SIP configuration")
+            return
+        entities = []
+        for panel in panels:
+            options = dict(entry.options)
+            options[CONF_BPT_TARGET_USER] = panel.target_user
+            options[CONF_BPT_PANEL_ADDR] = panel.panel_addr
+            panel_metadata = (
+                replace(metadata, entry_panel_name=panel.name, open_door_label=panel.name, aux_features=())
+                if metadata else None
+            )
+            entity = CameBptDoorButton(client, device_id, options, panel_metadata)
+            entity._attr_name = panel.name
+            if (panel.target_user, panel.panel_addr) != (base.target_user, base.panel_addr.upper()):
+                entity._attr_unique_id += f"_{panel.target_user}_{panel.panel_addr.lower()}"
+            entities.append(entity)
+        async_add_entities(entities)
+        return
 
     entities: list[ButtonEntity] = [CameBptDoorButton(client, device_id, dict(entry.options), metadata)]
     if metadata:
