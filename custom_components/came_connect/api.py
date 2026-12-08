@@ -20,6 +20,7 @@ from urllib.parse import urlencode
 
 from typing import Any, Dict, Optional, Callable, Awaitable, Mapping
 
+from .bpt_tls import CONF_BPT_TLS_PIN, pinned_connection
 from .const import (
     API_BASE,
     CONF_BPT_DEVICE_TOKEN,
@@ -111,6 +112,7 @@ class BptDoorConfig:
     proxy_host: str = DEFAULT_BPT_SIP_PROXY_HOST
     proxy_port: int = DEFAULT_BPT_SIP_PROXY_PORT
     auth_password_prefix: str = DEFAULT_BPT_AUTH_PASSWORD_PREFIX
+    tls_pin: str = ""
 
     @property
     def sip_domain(self) -> str:
@@ -167,6 +169,7 @@ class BptDoorConfig:
             panel_addr=panel_addr,
             subject_label=subject_label,
             device_token=device_token,
+            tls_pin=_clean(CONF_BPT_TLS_PIN),
         )
 
 
@@ -1232,6 +1235,8 @@ class CameConnectClient:
 
     @staticmethod
     def _tls_connect(config: BptDoorConfig) -> ssl.SSLSocket:
+        if config.tls_pin:
+            return pinned_connection(config.proxy_host, config.proxy_port, config.tls_pin)
         def _build_context(legacy_compat: bool = False) -> ssl.SSLContext:
             ctx = ssl.create_default_context()
             ctx.check_hostname = False
