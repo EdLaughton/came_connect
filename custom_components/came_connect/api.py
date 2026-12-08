@@ -1077,6 +1077,11 @@ class CameConnectClient:
             raise last_error
         raise CameApiError(f"BPT device {device_id} was not found during autodiscovery")
 
+    async def async_discover_bpt_panels(self, device_id):
+        """Discover candidates; the user must explicitly select authorised panels."""
+        from .bpt_panels import discover_panels
+        return discover_panels(await self._async_get_web_bpt_device(device_id))
+
     async def _async_get_web_bpt_device(self, device_id: int | str) -> dict[str, Any]:
         """Read web plants metadata without a mobile device token."""
         status, payload = await self._request("GET", f"{API_BASE}/evo/v1/sites/admin")
