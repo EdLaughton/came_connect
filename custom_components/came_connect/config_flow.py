@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import re
 import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.config_entries import ConfigEntry
@@ -9,7 +10,8 @@ from homeassistant.helpers import selector
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 
 from .bpt_listener import LISTENER_KEYS, CONF_LISTENER_PASSWORD, CONF_LISTENER_PIN, CONF_LISTENER_USER, listener_config
-from .bpt_panels import CONF_BPT_PANELS, parse_panels
+from .bpt_panels import CONF_BPT_PANELS, parse_panels, panel_line
+from .bpt_tls import CONF_BPT_TLS_PIN
 from .api import BptDoorConfig, BptSetupPreview, CameApiError, CameAuthError, CameConnectClient
 from .const import (
     CONF_BPT_DEVICE_TOKEN,
@@ -34,6 +36,7 @@ from .const import (
 )
 
 BPT_OPTION_KEYS = (
+    CONF_BPT_TLS_PIN,
     *LISTENER_KEYS,
     CONF_BPT_PANELS,
     CONF_BPT_KEYCODE,
@@ -268,7 +271,7 @@ class CameConnectOptionsFlow(config_entries.OptionsFlow):
         return vol.Schema(schema)
 
     async def async_step_init(self, user_input: dict | None = None) -> FlowResult:
-        menu_options = ["cloud", "bpt", "bpt_advanced", "bpt_panels", "bpt_listener"]
+        menu_options = ["cloud", "bpt", "bpt_advanced", "bpt_panels", "bpt_discovery", "bpt_listener", "bpt_security"]
         if self._has_bpt_options():
             menu_options.append("disable_bpt")
         return self.async_show_menu(step_id="init", menu_options=menu_options)
@@ -388,6 +391,55 @@ class CameConnectOptionsFlow(config_entries.OptionsFlow):
             }),
             errors=errors,
         )
+
+    async def async_step_bpt_security(self, user_input: dict | None = None) -> FlowResult:
+        current = self._current_options()
+        value = current[CONF_BPT_TLS_PIN]
+        errors = {}
+        if user_input is not None:
+            value = self._clean(user_input, CONF_BPT_TLS_PIN)
+            if value and not re.fullmatch(r"[0-9a-fA-F]{64}", value):
+                errors["base"] = "invalid_pin"
+            else:
+                return self.async_create_entry(data=self._build_options(
+                    updates={CONF_BPT_TLS_PIN: value.lower()}))
+        return self.async_show_form(
+            step_id="bpt_security",
+            data_schema=vol.Schema({
+                vol.Optional(CONF_BPT_TLS_PIN, default=value): self._text_selector(),
+            }), errors=errors)
+
+    async def async_step_bpt_discovery(self, user_input: dict | None = None) -> FlowResult:
+        current = self._current_options()
+        config = BptDoorConfig.from_mapping(current)
+        if config is None or config.device_token:
+            return self.async_abort(reason="direct_sip_required")
+        try:
+            panels = await self._make_client(current).async_discover_bpt_panels(
+                self.config_entry.data[CONF_DEVICE_ID])
+        except Exception:
+            return self.async_abort(reason="panel_discovery_failed")
+        if not panels:
+            return self.async_abort(reason="panel_discovery_failed")
+        choices = [panel_line(panel) for panel in panels]
+        errors = {}
+        selected = []
+        if user_input is not None:
+            selected = user_input.get("selected_panels", [])
+            if not selected or any(value not in choices for value in selected):
+                errors["base"] = "select_authorised_panels"
+            else:
+                return self.async_create_entry(data=self._build_options(
+                    updates={CONF_BPT_PANELS: "\n".join(selected)}))
+        # No automatic selection: visibility of a panel is not permission.
+        return self.async_show_form(
+            step_id="bpt_discovery",
+            data_schema=vol.Schema({
+                vol.Required("selected_panels", default=selected): selector.SelectSelector(
+                    selector.SelectSelectorConfig(
+                        options=[{"value": value, "label": value} for value in choices],
+                        multiple=True, mode=selector.SelectSelectorMode.LIST)),
+            }), errors=errors)
 
     async def async_step_bpt_listener(self, user_input: dict | None = None) -> FlowResult:
         current = self._current_options()
