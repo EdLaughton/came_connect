@@ -9,6 +9,10 @@ from homeassistant.components.binary_sensor import (
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
+from .bpt_state import SIGNAL, initial_state
+from .bpt_listener import listener_config
+from .button import _build_bpt_device_info
 
 from .const import (
     DOMAIN, PHASE_OPEN, PHASE_CLOSED, PHASE_OPENING, PHASE_CLOSING, PHASE_STOPPED,
@@ -77,6 +81,35 @@ class CameHubOnlineBinarySensor(_BaseBS):
         return bool(val) if val is not None else None
 
 
+class BptStatusBinarySensor(BinarySensorEntity):
+    _attr_has_entity_name = True
+
+    def __init__(self, entry_id, device_id, state, key):
+        self.entry_id = entry_id
+        self.state = state
+        self.key = key
+        self._attr_unique_id = f"came_{device_id}_bpt_{key}"
+        self._attr_name = "SIP connected" if key == "connected" else "Ringing"
+        self._attr_device_info = _build_bpt_device_info(device_id, None)
+        if key == "connected":
+            self._attr_device_class = BinarySensorDeviceClass.CONNECTIVITY
+        else:
+            self._attr_icon = "mdi:bell-ring"
+
+    @property
+    def is_on(self):
+        return self.state[self.key]
+
+    @property
+    def available(self):
+        return self.key == "connected" or self.state["connected"]
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        self.async_on_remove(async_dispatcher_connect(
+            self.hass, SIGNAL + self.entry_id, self.async_write_ha_state))
+
+
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_entities):
     data = hass.data[DOMAIN][entry.entry_id]
     coordinator = data["coordinator"]
@@ -87,3 +120,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             CameHubOnlineBinarySensor(coordinator, device_id),
         ]
     )
+
+    try:
+        listener = listener_config(entry.options)
+    except ValueError:
+        listener = None
+    if listener:
+        state = data.setdefault("bpt_ring_state", initial_state())
+        async_add_entities([
+            BptStatusBinarySensor(entry.entry_id, str(device_id), state, key)
+            for key in ("connected", "ringing")
+        ])
