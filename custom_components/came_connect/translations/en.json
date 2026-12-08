@@ -23,13 +23,15 @@
           "cloud": "Cloud settings",
           "bpt": "BPT/X1 door button",
           "bpt_advanced": "Advanced BPT overrides",
-          "disable_bpt": "Disable BPT/X1 door button"
+          "disable_bpt": "Disable BPT/X1 door button",
+          "bpt_panels": "Multiple BPT entrance panels"
         },
         "menu_option_descriptions": {
           "cloud": "OAuth redirect and realtime connection settings. Most users never need to change these.",
           "bpt": "Set up the optional BPT/X1 intercom Open Door button.",
           "bpt_advanced": "Low-level overrides for troubleshooting or known-good protocol values.",
-          "disable_bpt": "Remove the stored BPT/X1 credentials and override values from this integration."
+          "disable_bpt": "Remove the stored BPT/X1 credentials and override values from this integration.",
+          "bpt_panels": "Choose only entrances you are authorised to control."
         }
       },
       "cloud": {
@@ -81,10 +83,19 @@
       "disable_bpt": {
         "title": "Disable BPT/X1 door button",
         "description": "This removes the stored BPT/X1 password, SIP user, HA1, and all BPT override values from this integration. Gate control will remain available."
+      },
+      "bpt_panels": {
+        "title": "Multiple BPT entrance panels",
+        "description": "Direct SIP only. Enter one authorised entrance per line: label | target SIP user | panel L3 address. Use the metadata for your own installation. Leave blank to restore the original single-door behaviour.",
+        "data": {
+          "bpt_panels": "Authorised entrance panels"
+        }
       }
     },
     "error": {
-      "slot_required": "Choose a Mobile App slot before saving."
+      "slot_required": "Choose a Mobile App slot before saving.",
+      "invalid_panels": "Invalid or duplicate panel. Check the format.",
+      "direct_sip_required": "Complete manual direct SIP configuration first."
     }
   }
 }
