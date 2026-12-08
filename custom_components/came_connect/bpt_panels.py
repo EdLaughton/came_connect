@@ -34,3 +34,29 @@ def parse_panels(value: str) -> tuple[BptPanel, ...]:
         seen.add(key)
         panels.append(BptPanel(name, target, address))
     return tuple(panels)
+
+
+def discover_panels(device):
+    """Read candidates from authenticated plant metadata, not access permissions."""
+    panels = []
+    seen = set()
+    for module in device.get("Modules", []):
+        if module.get("ModuleId") != 1:
+            continue
+        settings = {item.get("SettingId"): str(item.get("Value") or "")
+                    for item in module.get("Settings", [])}
+        target, address = settings.get(3, ""), settings.get(4, "").upper()
+        if not re.fullmatch(r"[0-9]{1,32}", target) or not re.fullmatch(r"[0-9A-F]{8}", address):
+            continue
+        key = (target, address)
+        if key in seen:
+            continue
+        name = str(module.get("AliasName") or module.get("Name") or "Entry panel")
+        name = " ".join(name.replace("|", " ").split())
+        panels.append(BptPanel(name, target, address))
+        seen.add(key)
+    return tuple(panels)
+
+
+def panel_line(panel):
+    return f"{panel.name} | {panel.target_user} | {panel.panel_addr}"
