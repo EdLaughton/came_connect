@@ -1,4 +1,5 @@
 """Conservative caller matching and SIP header extraction."""
+import hashlib
 import re
 
 
@@ -27,5 +28,28 @@ def caller_details(message, panels):
     hints = [matches for matches in (addresses, by_user, by_name) if matches]
     candidates = set.intersection(*hints) if hints else set()
     entrance = next(iter(candidates)).name if len(candidates) == 1 else None
-    return {"entrance": entrance, "caller_user": user,
+    signature = hashlib.sha256(haystack.encode("utf-8")).hexdigest()[:16]
+    return {"entrance": entrance, "caller_user": user, "caller_signature": signature,
             "panel_hint": next(iter(addresses)).panel_addr if len(addresses) == 1 else None}
+
+
+def sip_frames(buffer):
+    """Return complete SIP frames and retain an incomplete TCP message."""
+    frames = []
+    while True:
+        buffer = buffer.lstrip(b"\r\n")
+        end = buffer.find(b"\r\n\r\n")
+        if end < 0:
+            break
+        headers = buffer[:end]
+        length = re.search(rb"(?im)^(?:Content-Length|l):[ \t]*(\d+)", headers)
+        size = end + 4 + (int(length.group(1)) if length else 0)
+        if size > 262144:
+            raise ValueError("Oversized SIP frame")
+        if len(buffer) < size:
+            break
+        frames.append(headers.decode("utf-8", errors="replace"))
+        buffer = buffer[size:]
+    if len(buffer) > 262144:
+        raise ValueError("Oversized SIP buffer")
+    return frames, buffer
