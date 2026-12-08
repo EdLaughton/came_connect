@@ -42,7 +42,7 @@ class BptDoorbell(EventEntity):
         self._attr_unique_id = f"came_{device_id}_doorbell"
         self._attr_device_info = _build_bpt_device_info(device_id, None)
         self.entry_id = entry_id
-        self.state = state
+        self._ring_state = state
         self.active = {}
         self.listener = RingListener(config, pin, self._connection, self._ring, self._end, panels)
         self.task = None
@@ -61,7 +61,7 @@ class BptDoorbell(EventEntity):
     async def async_will_remove_from_hass(self):
         self.listener.stop.set()
         self._clear_calls()
-        self.state["connected"] = False
+        self._ring_state["connected"] = False
         if self.task:
             try:
                 await asyncio.wait_for(asyncio.shield(self.task), timeout=20)
@@ -85,7 +85,7 @@ class BptDoorbell(EventEntity):
     def _set_available(self, available):
         if not self.listener.stop.is_set():
             self._attr_available = available
-            self.state["connected"] = available
+            self._ring_state["connected"] = available
             if not available:
                 self._clear_calls()
             self.async_write_ha_state()
@@ -95,7 +95,7 @@ class BptDoorbell(EventEntity):
     def _emit_ring(self, call_id, details):
         if not self.listener.stop.is_set():
             self.active[call_id] = self.hass.loop.call_later(30, self._end_call, call_id)
-            self.state["ringing"] = True
+            self._ring_state["ringing"] = True
             self._trigger_event("ring", details)
             self.async_write_ha_state()
             self._publish()
@@ -105,7 +105,7 @@ class BptDoorbell(EventEntity):
         timer = self.active.pop(call_id, None)
         if timer:
             timer.cancel()
-        self.state["ringing"] = bool(self.active)
+        self._ring_state["ringing"] = bool(self.active)
         self._publish()
 
     @callback
@@ -113,7 +113,7 @@ class BptDoorbell(EventEntity):
         for timer in self.active.values():
             timer.cancel()
         self.active.clear()
-        self.state["ringing"] = False
+        self._ring_state["ringing"] = False
 
     @callback
     def _publish(self):
