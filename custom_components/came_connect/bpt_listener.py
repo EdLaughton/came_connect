@@ -1,15 +1,14 @@
 """Experimental, receive-only BPT SIP listener with a user-supplied TLS pin."""
 from dataclasses import replace
-import hashlib
-import hmac
 import logging
 import re
 import socket
-import ssl
 import threading
 import time
 import uuid
 
+from .bpt_call import header, caller_details
+from .bpt_tls import pinned_connection
 from .api import BptDoorConfig, CameConnectClient, _parse_digest_challenge, _build_digest_auth_header
 
 _LOGGER = logging.getLogger(__name__)
@@ -55,19 +54,17 @@ def sip_frames(buffer):
     return frames, buffer
 
 
-def header(message, name):
-    match = re.search(r"(?im)^" + re.escape(name) + r":[ \t]*([^\r\n]+)", message)
-    return match.group(1).strip() if match else ""
-
 
 class RingListener:
     """One dedicated registration; never answers calls or sends door commands."""
 
-    def __init__(self, config, pin, on_connection, on_ring):
+    def __init__(self, config, pin, on_connection, on_ring, on_end, panels=()):
         self.config = config
         self.pin = pin
         self.on_connection = on_connection
         self.on_ring = on_ring
+        self.on_end = on_end
+        self.panels = panels
         self.stop = threading.Event()
         self.seen = {}
 
@@ -88,18 +85,8 @@ class RingListener:
 
     def listen(self):
         cfg = self.config
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_NONE
-        ctx.minimum_version = ssl.TLSVersion.TLSv1_2
-        ctx.maximum_version = ssl.TLSVersion.TLSv1_2
-        ctx.set_ciphers("AES256-GCM-SHA384:@SECLEVEL=1")
-        with socket.create_connection((cfg.proxy_host, cfg.proxy_port), timeout=8) as raw:
-            with ctx.wrap_socket(raw, server_hostname=cfg.proxy_host) as sock:
-                actual = hashlib.sha256(sock.getpeercert(binary_form=True)).hexdigest()
-                if not hmac.compare_digest(actual, self.pin):
-                    raise ssl.SSLError("Server certificate fingerprint mismatch")
-                self.session(sock)
+        with pinned_connection(cfg.proxy_host, cfg.proxy_port, self.pin) as sock:
+            self.session(sock)
 
     def session(self, sock):
         cfg = self.config
@@ -172,4 +159,8 @@ class RingListener:
                     self.seen = {k: v for k, v in self.seen.items() if now - v < 600}
                     if incoming and incoming not in self.seen:
                         self.seen[incoming] = now
-                        self.on_ring()
+                        self.on_ring(incoming, caller_details(message, self.panels))
+                elif registered and first.startswith(("CANCEL ", "BYE ")):
+                    incoming = header(message, "Call-ID") or header(message, "i")
+                    if incoming:
+                        self.on_end(incoming)
